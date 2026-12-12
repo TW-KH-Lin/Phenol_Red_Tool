@@ -113,6 +113,20 @@ main{max-width:1440px}
 .sample-naming{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
 .sample-naming label{font-size:12px}
 .sample-naming input{width:112px;min-width:0;padding:3px 6px;border:1px solid var(--line);border-radius:6px;min-height:28px}
+
+.visual-metric{display:grid;grid-template-columns:68px minmax(0,1fr);gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.visual-metric-icon svg{display:block;width:68px;height:51px}
+.visual-metric h3{margin:0 0 5px;font-size:13px;font-weight:650}
+.visual-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.visual-values .pair-value{padding:3px 6px}
+.visual-values .pair-value b{display:block;font-size:16px}
+.visual-metric .metric-definition{margin:3px 0 0}
+.metric-definition summary{font-size:11px;color:var(--muted);cursor:pointer}
+.metric-definition p{margin:4px 0;font-size:12px;color:var(--muted)}
+.visual-pair-heading{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-left:78px;font-size:12px;font-weight:650;padding:7px 0}
+.parameter-picture{display:inline-block;width:38px;height:28px;vertical-align:middle;margin-right:5px}
+.parameter-picture svg{width:100%;height:100%}
+@media(max-width:500px){.visual-metric{grid-template-columns:52px minmax(0,1fr);gap:7px}.visual-metric-icon svg{width:52px;height:42px}.visual-pair-heading{margin-left:59px}}
 </style></head><body>
 <header><div class="brand"><div class="brandmark" aria-hidden="true"></div><h1>Phenol Red <span class="version">v8.5 Experimental</span></h1></div><span id="runtimeNotice" class="runtime" role="status">Starting…</span></header>
 <main><section class="panel import-panel" aria-labelledby="importHeading">
@@ -1497,30 +1511,39 @@ function lineReference(m,sum){
  <div class="defect-head">Worst ${q.windowPct}% window locations</div>
  ${locations.map(([label,w])=>row(label,range(w))).join('')}</section>`;
 }
+const metricIllustrations={"width": {"body": "<path d=\"M12 30H108V60H12Z\" fill=\"#efb2c5\" stroke=\"#ae3f65\"/><path d=\"M60 31V59m-5-23 5-5 5 5m-10 18 5 5 5-5\" stroke=\"#245dd5\" fill=\"none\"/>", "note": "Distance between the two red edges."}, "cv": {"body": "<path d=\"M12 28Q38 18 60 34T108 25V64Q84 71 60 58T12 65Z\" fill=\"#efb2c5\" stroke=\"#ae3f65\"/><path d=\"M26 26V65M60 35V58M94 30V66\" stroke=\"#245dd5\" stroke-dasharray=\"3 3\"/>", "note": "Width consistency over the full analyzed line."}, "contour": {"body": "<path d=\"M12 24H108M12 69H108\" stroke=\"#8292a4\" stroke-dasharray=\"4 4\"/><path d=\"m12 30 12-4 12 6 12-5 12 7 12-4 12 3 12-6 12 4v30l-12 5-12-5-12 4-12-3-12 5-12-4-12 3-12-4Z\" fill=\"#efb2c5\" stroke=\"#ae3f65\" stroke-width=\"2\"/>", "note": "Mean edge path length relative to a straight reference."}, "rq": {"body": "<path d=\"M12 44 20 35 28 46 36 39 44 49 52 37 60 47 68 34 76 43 84 39 92 48 100 37 108 43V68H12Z\" fill=\"#efb2c5\" stroke=\"#ae3f65\"/><path d=\"M12 42H108\" stroke=\"#c27a26\" stroke-dasharray=\"4 3\"/><path d=\"M28 42v4m16-4v7m24-7v-8m24 8v6\" stroke=\"#642b94\" stroke-width=\"2\"/>", "note": "RMS distance from the local smooth trend over the whole line."}, "window": {"body": "<path d=\"M12 28H40L53 40H72L85 28H108V65H85L72 53H53L40 65H12Z\" fill=\"#efb2c5\" stroke=\"#ae3f65\"/><rect x=\"43\" y=\"16\" width=\"38\" height=\"59\" rx=\"3\" fill=\"#e99d3420\" stroke=\"#bd7417\" stroke-dasharray=\"4 3\"/>", "note": "Largest width-deviation RMS in a sliding window."}, "narrow": {"body": "<path d=\"M12 28H43L61 42 79 28H108V65H79L61 52 43 65H12Z\" fill=\"#efb2c5\" stroke=\"#ae3f65\"/><path d=\"M61 42V52m-4-6 4-4 4 4m-8 2 4 4 4-4\" stroke=\"#245dd5\" fill=\"none\"/><path d=\"M14 28V65\" stroke=\"#8292a4\"/>", "note": "How much the narrowest point contracts from the median width."}, "peak": {"body": "<path d=\"M12 43H48L55 18 62 43H108V68H12Z\" fill=\"#efb2c5\" stroke=\"#ae3f65\"/><path d=\"M12 43H108\" stroke=\"#c27a26\" stroke-dasharray=\"4 3\"/><path d=\"M55 19V42\" stroke=\"#642b94\" stroke-width=\"2\"/><circle cx=\"55\" cy=\"18\" r=\"4\" fill=\"#642b94\"/>", "note": "Largest local edge deviation. Sum mode adds each side’s peak."}, "edge": {"body": "<path d=\"M12 48Q60 5 108 48V68Q60 27 12 68Z\" fill=\"#efb2c5\" stroke=\"#ae3f65\"/><path d=\"M12 30H108M12 57H108\" stroke=\"#245dd5\" stroke-dasharray=\"4 3\"/><path d=\"M60 27V30M60 48V57\" stroke=\"#245dd5\" stroke-width=\"2\"/>", "note": "Deviation from straight parallel blue guides."}};
+function metricPicture(key){
+ const item=metricIllustrations[key];
+ return `<svg viewBox="0 0 120 90" aria-hidden="true" focusable="false">${item.body}</svg>`;
+}
 function sampleResultCard(sample,lines,sum,u){
  const volumes=[1,2];
  const pair=volumes.map(volume=>lines.find(m=>m.volume===volume));
  const sharedLength=sample?.lengthmm>0?fmt(sample.lengthmm,2)+' mm sample length':'';
- const metric=(label,value,unit,emphasis='',digits=1)=>
-  `<div class="pair-value ${emphasis}"><span class="small">${label}</span><b>${Number.isFinite(value)?fmt(value,digits)+unit:'—'}</b></div>`;
+ const metric=(key,label,value,unit,digits=1,highlightVolume=null)=>{
+  const item=metricIllustrations[key];
+  return `<section class="visual-metric"><div class="visual-metric-icon">${metricPicture(key)}</div><div>
+   <h3>${label}</h3><div class="visual-values">${pair.map((m,i)=>{
+    const v=m?value(m):null;
+    const emphasis=volumes[i]===highlightVolume?(key==='narrow'?'narrowing':'unevenness'):'';
+    return `<div class="pair-value ${emphasis}"><b>${Number.isFinite(v)?fmt(v,digits)+unit:'—'}</b></div>`;
+   }).join('')}</div>
+   <details class="metric-definition"><summary>Meaning</summary><p>${item.note}</p></details>
+  </div></section>`;
+ };
  const narrowing=m=>m?.local.peaks.width.index!=null?m.local.contraction:null;
  const unevenness=m=>sum?m?.local.roughnessSum.peakPct:m?.local.peaks.rough.index!=null?m.local.peaks.rough.value:null;
  return `<article class="resultcard"><div class="result-header">
   <div class="title">${htmlEscape(sample?.label||lines[0].sample)}</div>
   ${sharedLength?`<span class="sub">${sharedLength}</span>`:''}</div>
- <div class="sample-pair">
-  ${pair.map((m,i)=>`<div class="pair-heading">${volumes[i]} µL · ${i?'Right':'Left'}
-   ${!m?'<span class="sub coverage-warning">Not measured</span>':m.coverage<.85?'<span class="sub coverage-warning">Check contour</span>':''}</div>`).join('')}
-  ${pair.map(m=>metric('Mean width',m?m.meanWidth*(u.unit==='µm'?u.scale/1000:1):null,u.unit==='µm'?' mm':' px','',u.unit==='µm'?2:1)).join('')}
-  ${pair.map(m=>metric('Width CV',m?.widthCV,'%')).join('')}
-  ${pair.map(m=>metric(E('contourMode').value==='legacy'?'Legacy contour (est.)':m?.contourEstimate?.coveragePct<100?'Contour length (partial est.)':'Contour length (est.)',
-   m?.contourEstimate?.meanPct,'%','',2)).join('')}
-  ${pair.map(m=>metric(sum?'Local edge Rq · L + R':'Local edge Rq',
-   m?(sum?m.leftRq+m.rightRq:m.edgeRq)*u.scale:null,' '+u.unit,'',2)).join('')}
-  ${pair.map(m=>metric(`Width variation · Worst ${lines[0].local.windowPct}% RMS`,m?.local.worst.width?.value,'%')).join('')}
-  ${pair.map((m,i)=>metric('Max local narrowing',narrowing(m),'%',i?'':'narrowing')).join('')}
-  ${pair.map((m,i)=>metric(sum?'Unevenness peak · L + R':'Unevenness peak',unevenness(m),'%',i?'unevenness':'')).join('')}
- </div>
+ <div class="visual-pair-heading">${pair.map((m,i)=>`<div>${volumes[i]} µL · ${i?'Right':'Left'}${!m?' · Not measured':m.coverage<.85?' · Check contour':''}</div>`).join('')}</div>
+ ${metric('width','Mean width',m=>m.meanWidth*(u.unit==='µm'?u.scale/1000:1),u.unit==='µm'?' mm':' px',u.unit==='µm'?2:1)}
+ ${metric('cv','Width CV',m=>m.widthCV,'%')}
+ ${metric('contour',E('contourMode').value==='legacy'?'Legacy contour (est.)':'Contour length (est.)',m=>m.contourEstimate?.meanPct,'%',2)}
+ ${metric('rq',sum?'Local edge Rq · L + R':'Local edge Rq',m=>(sum?m.leftRq+m.rightRq:m.edgeRq)*u.scale,' '+u.unit,2)}
+ ${metric('window',`Width variation · Worst ${lines[0].local.windowPct}% RMS`,m=>m.local.worst.width?.value,'%')}
+ ${metric('narrow','Max local narrowing',narrowing,'%',1,1)}
+ ${metric('peak',sum?'Unevenness peak · L + R':'Unevenness peak',unevenness,'%',1,2)}
  <details class="result-details"><summary>Reference details</summary>
   ${E('contourMode').value==='legacy'?'<p class="small">Legacy contour uses a 59.275 mm window centered at 45% of the sample box. Calibration and continuous edges across that window are required.</p>':''}
   <p class="small">Analysis range: ${E('unequal').checked?E('startPct').value+'–'+E('endPct').value+'% of each red line':'Full detected red line'}. Window locations are relative to this range.</p>
@@ -1948,6 +1971,12 @@ function setupWorkspaceLayout(){
  applyLayout(new URLSearchParams(location.search).get('layout')==='tabs');
 }
 setupWorkspaceLayout();
+
+for(const [id,key] of [['threshold','width'],['outerPreference','edge'],['fineSensitivity','peak'],['trend','rq'],['trendMm','rq'],['localWindow','window'],['contourMode','contour']]){
+ const label=document.querySelector('label[for="'+id+'"]');
+ if(label){const picture=document.createElement('span');picture.className='parameter-picture';picture.innerHTML=metricPicture(key);label.prepend(picture);}
+}
+
 
 
 E('updateApp').onclick=()=>{

@@ -127,6 +127,9 @@ main{max-width:1440px}
 .parameter-picture{display:inline-block;width:38px;height:28px;vertical-align:middle;margin-right:5px}
 .parameter-picture svg{width:100%;height:100%}
 @media(max-width:500px){.visual-metric{grid-template-columns:52px minmax(0,1fr);gap:7px}.visual-metric-icon svg{width:52px;height:42px}.visual-pair-heading{margin-left:59px}}
+#workspace-panel-range>.full{align-items:center}
+#workspace-panel-range #fixedLengthControls{display:flex;align-items:center;gap:5px}
+#fixedLengthMm{width:75px}
 </style></head><body>
 <header><div class="brand"><div class="brandmark" aria-hidden="true"></div><h1>Phenol Red <span class="version">v8.5 Experimental</span></h1></div><span id="runtimeNotice" class="runtime" role="status">Starting…</span></header>
 <main><section class="panel import-panel" aria-labelledby="importHeading">
@@ -170,7 +173,9 @@ main{max-width:1440px}
 <option value="legacy" selected>Legacy comparison · 59.275 mm</option><option value="section">Current analysis section</option></select></div>
 <div class="setting"><label for="defectPct">Width defect · %</label><input id="defectPct" type="number" min="5" max="100" value="25"></div>
 <label class="checkrow"><input id="autoTilt" type="checkbox" checked>Auto tilt correction</label>
-<div class="full"><label class="checkrow"><input id="unequal" type="checkbox" checked>Relative analysis section</label><p id="lengthDesc"></p><div id="lengthControls" class="two-fields"><div class="setting"><label for="startPct">Start · %</label><input id="startPct" type="number" value="15" min="0" max="95" step="1"></div><div class="setting"><label for="endPct">End · %</label><input id="endPct" type="number" value="85" min="5" max="100" step="1"></div></div></div>
+<div class="full"><label for="rangeMode">Analysis range</label><select id="rangeMode"><option value="percent">Percent of each line</option><option value="fixed">Fixed length · centered</option></select>
+<label class="checkrow"><input id="unequal" type="checkbox" checked>Limit range</label>
+<div id="fixedLengthControls" hidden><label for="fixedLengthMm">Length · mm</label><input id="fixedLengthMm" type="number" min="0" step="any" value="50"></div><p id="lengthDesc"></p><div id="lengthControls" class="two-fields"><div class="setting"><label for="startPct">Start · %</label><input id="startPct" type="number" value="15" min="0" max="95" step="1"></div><div class="setting"><label for="endPct">End · %</label><input id="endPct" type="number" value="85" min="5" max="100" step="1"></div></div></div>
 </div></div></details>
 <details class="analysis-group"><summary>Image calibration</summary><div class="settings group-body"><div class="setting full"><label for="scaleMode">Image calibration</label>
 <select id="scaleMode"><option value="manual">Manual scale</option><option value="dpi">Scan resolution</option><option value="strip" selected>Known strip width</option></select></div>
@@ -666,7 +671,31 @@ function refreshSamples(){
  E('sampleList').querySelectorAll('.sampleMM').forEach(i=>i.onchange=()=>{let s=state.samples.find(s=>s.id==i.dataset.id);let v=parseFloat(i.value);s.lengthmm=v>0?v:null;for(let m of state.measurements.filter(m=>m.sampleId===s.id)){m.physicalLengthMM=s.lengthmm?m.expectedLength/s.roi.h*s.lengthmm:null;m.defectsPer10mm=m.physicalLengthMM?10*m.defects/m.physicalLengthMM:NaN}updateResults()});
 }
 function removeSample(id){state.samples=state.samples.filter(s=>s.id!==id);state.measurements=state.measurements.filter(m=>m.sampleId!==id);state.chosen=state.samples[0]?.id??null;refreshSamples();updateResults();render()}
-function setLengthUI(){let checked=E('unequal').checked;E('lengthControls').classList.toggle('unavailable',!checked);E('lengthDesc').textContent=checked?'Applied to each red line separately.':'Full detected red line.'}
+function setLengthUI(){
+ const fixed=E('rangeMode').value==='fixed',limited=E('unequal').checked;
+ E('lengthControls').hidden=fixed;
+ E('fixedLengthControls').hidden=!fixed;
+ E('lengthControls').classList.toggle('unavailable',!limited);
+ E('fixedLengthMm').disabled=!limited;
+ E('lengthDesc').textContent=!limited?'Full detected red line.':fixed?'Centered on each line. Image calibration required.':'Applied to each red line separately.';
+}
+function selectedLineRange(top,bottom,label){
+ if(!E('unequal').checked)return [top,bottom];
+ const height=bottom-top;
+ if(E('rangeMode').value==='fixed'){
+  const scale=calibration()?.length,mm=Number(E('fixedLengthMm').value);
+  if(!scale)throw Error('Calibrate the image before using a fixed mm range.');
+  if(!(Number.isFinite(mm)&&mm>0))throw Error('Enter a positive fixed length in mm.');
+  const rows=Math.max(1,Math.round(mm*1000/scale));
+  if(rows>height)throw Error(`${label}: line too short for ${mm} mm (available ${fmt(height*scale/1000,2)} mm).`);
+  const start=top+Math.floor((height-rows)/2);
+  return [start,start+rows];
+ }
+ const start=+E('startPct').value,end=+E('endPct').value;
+ if(!(start>=0&&end<=100&&start<end))throw Error('Start/end percentages must satisfy 0 ≤ start < end ≤ 100');
+ return [top+Math.floor(height*start/100),top+Math.ceil(height*end/100)];
+}
+
 let previewTimer=null;
 function queuePreview(){
  clearTimeout(previewTimer);
@@ -688,6 +717,8 @@ E('fineSensitivity').oninput=()=>{
  E('fineSensitivityText').textContent=E('fineSensitivity').value;
  if(E('fineEdges').checked)queuePreview();
 };
+E('rangeMode').onchange=()=>{setLengthUI();queuePreview();};
+E('fixedLengthMm').oninput=queuePreview;
 E('unequal').onchange=()=>{setLengthUI();queuePreview()};
 for(let id of ['startPct','endPct','threshold','trend','defectPct'])E(id).oninput=()=>{E('thresholdText').textContent=E('threshold').value+'%';E('trendText').textContent=E('trend').value+' px';queuePreview()};
 function updateScaleSettings(){
@@ -920,11 +951,7 @@ function analyzeStripe(s,vol){
  });
  if(!extent)throw Error(`${s.label} ${vol} µL: could not locate a sustained red stripe in the sample box`);
  [y0,y1]=extent;
- if(E('unequal').checked){
-  const start=+E('startPct').value,end=+E('endPct').value,top=y0,height=y1-y0;
-  if(!(start>=0&&end<=100&&start<end))throw Error('Start/end percentages must satisfy 0 ≤ start < end ≤ 100');
-  y0=top+Math.floor(height*start/100);y1=top+Math.ceil(height*end/100);
- }
+ [y0,y1]=selectedLineRange(y0,y1,`${s.label} ${vol} µL`);
  let n=y1-y0;if(n<30)throw Error(`${s.label}: selected length is too short`);
  let L=Array(n).fill(NaN),R=Array(n).fill(NaN),Y=Array.from({length:n},(_,j)=>y0+j),valid=Array(n).fill(false);
  let threshold=+E('threshold').value/100;
@@ -1474,7 +1501,7 @@ function defectAudit(m){
  }])),
  rawPeaks:Object.fromEntries(Object.entries(q.peaks).map(([k,p])=>[k,{valuePct:p.index===null?null:p.value,location:defectLocation(m,p)}])),rawContractionPct:q.contraction,rawExpansionPct:q.expansion,
  coveragePct:100*m.coverage,boundarySignal:m.boundaryMethod,boundaryLevelPct:m.boundaryLevel,roughnessWindowPx:m.roughnessRows??Number(E('trend').value),roughnessWindowRequestedMm:calibration()&&Number(E('trendMm').value)>0?Number(E('trendMm').value):null,imageWidthPx:rawCanvas.width,imageHeightPx:rawCanvas.height,
- analysisStartPct:Number(E('startPct').value),analysisEndPct:Number(E('endPct').value),relativeSection:E('unequal').checked,tiltCorrectionEnabled:E('autoTilt').checked,tiltStatus:m.tiltStatus,imageScaleUmPerPx:calibration()?.width??null,calibrationMode:E('scaleMode').value,scanDpi:E('scaleMode').value==='dpi'?Number(E('scanDpi').value)||null:null,stripCalibration:E('scaleMode').value==='strip'?{axis:'width',mm:Number(E('stripMm').value)||null,originalPx:Number(E('stripPx').value)||null}:null,
+ analysisRangeMode:E('rangeMode').value,fixedLengthMm:E('rangeMode').value==='fixed'?Number(E('fixedLengthMm').value):null,analysisStartPct:Number(E('startPct').value),analysisEndPct:Number(E('endPct').value),relativeSection:E('unequal').checked,tiltCorrectionEnabled:E('autoTilt').checked,tiltStatus:m.tiltStatus,imageScaleUmPerPx:calibration()?.width??null,calibrationMode:E('scaleMode').value,scanDpi:E('scaleMode').value==='dpi'?Number(E('scanDpi').value)||null:null,stripCalibration:E('scaleMode').value==='strip'?{axis:'width',mm:Number(E('stripMm').value)||null,originalPx:Number(E('stripPx').value)||null}:null,
  rule:'window=max(1,ceil(nominalWindowPct*analyzedRows/100)); full valid windows only; per metric maximum RMS; width residual to stripe median; edge perpendicular residuals to blue guides; roughness residuals to moving trend; edge and roughness pool left/right squares equally; divide by median width ×100; no hard minimum defect length, composite score or pass/fail limits'
  };
 }
@@ -1546,7 +1573,7 @@ function sampleResultCard(sample,lines,sum,u){
  ${metric('peak',sum?'Unevenness peak · L + R':'Unevenness peak',unevenness,'%',1,2)}
  <details class="result-details"><summary>Reference details</summary>
   ${E('contourMode').value==='legacy'?'<p class="small">Legacy contour uses a 59.275 mm window centered at 45% of the sample box. Calibration and continuous edges across that window are required.</p>':''}
-  <p class="small">Analysis range: ${E('unequal').checked?E('startPct').value+'–'+E('endPct').value+'% of each red line':'Full detected red line'}. Window locations are relative to this range.</p>
+  <p class="small">Analysis range: ${E('unequal').checked?(E('rangeMode').value==='fixed'?E('fixedLengthMm').value+' mm · centered':E('startPct').value+'–'+E('endPct').value+'% of each red line'):'Full detected red line'}. Window locations are relative to this range.</p>
   ${pair.filter(Boolean).map(m=>lineReference(m,sum)).join('')}
  </details></article>`;
 }

@@ -722,7 +722,7 @@ E('fixedLengthMm').oninput=queuePreview;
 E('unequal').onchange=()=>{setLengthUI();queuePreview()};
 for(let id of ['startPct','endPct','threshold','trend','defectPct'])E(id).oninput=()=>{E('thresholdText').textContent=E('threshold').value+'%';E('trendText').textContent=E('trend').value+' px';queuePreview()};
 function updateScaleSettings(){
- if(Number(E('trendMm').value)>0&&state.img&&state.samples.length)queuePreview();
+ if((Number(E('trendMm').value)>0||E('rangeMode').value==='fixed')&&state.img&&state.samples.length)queuePreview();
  else updateResults();
 }
 for(const id of ['scale','scanDpi','stripMm','stripPx'])E(id).oninput=updateScaleSettings;
